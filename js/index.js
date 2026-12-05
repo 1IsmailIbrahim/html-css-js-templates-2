@@ -1,176 +1,197 @@
-let landing = document.querySelector(".landing"),
-  toggleBars = document.querySelector(".toggle-bars"),
-  tLinks = document.querySelector(".nav ul"),
-  arrOfImgs = ["landing1", "landing2", "landing3"],
-  bullets = document.querySelector(".bullets"),
-  prev = document.querySelector(".toggle-left"),
-  next = document.querySelector(".toggle-right"),
-  btn = document.querySelector(".btn");
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-toggleBars.addEventListener("click", () => {
-  tLinks.classList.toggle("active");
+/* mobile menu */
+
+const menuBtn = $(".menu-toggle");
+const navLinks = $(".nav-links");
+
+const setMenu = (open) => {
+  navLinks.classList.toggle("is-open", open);
+  menuBtn.setAttribute("aria-expanded", open);
+  menuBtn.innerHTML = `<i class="fa-solid ${open ? "fa-xmark" : "fa-bars"}"></i>`;
+};
+
+menuBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setMenu(!navLinks.classList.contains("is-open"));
 });
-// Click Anywhere Outside Toggle Button
+navLinks.addEventListener("click", (e) => e.target.closest("a") && setMenu(false));
 document.addEventListener("click", (e) => {
-  if (e.target !== toggleBars && e.target !== tLinks) {
-    // Check If Menu Is Open
-    if (tLinks.classList.contains("active")) {
-      tLinks.classList.toggle("active");
-    }
-  }
+  if (!e.target.closest(".nav")) setMenu(false);
 });
 
-arrOfImgs.forEach((_, index) => {
-  let li = document.createElement("li");
-  li.style.cursor = "pointer";
-  li.setAttribute("data-index", index);
-  if (index == 1) {
-    li.classList.add("active");
-  }
-  bullets.appendChild(li);
+/* search overlay */
+
+const search = $(".search");
+const openSearch = () => {
+  search.hidden = false;
+  $("input", search).focus();
+};
+const closeSearch = () => (search.hidden = true);
+$(".search-open").addEventListener("click", openSearch);
+$(".search-close").addEventListener("click", closeSearch);
+search.addEventListener("click", (e) => e.target === search && closeSearch());
+$(".search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  closeSearch();
+  location.hash = "portfolio";
 });
 
-let currentIndexImg = 1;
+/* landing slider */
 
-function checkBtn() {
-  if (currentIndexImg === 0) {
-    prev.classList.add("disabled");
-    prev.classList.remove("hover");
-  } else {
-    prev.classList.remove("disabled");
-    prev.classList.add("hover");
-  }
+const slides = $$(".slide");
+const bullets = $(".bullets");
+const count = $(".slide-count b");
+const caption = $(".slide-caption");
+let current = 0;
+let timer = null;
 
-  if (currentIndexImg === 2) {
-    next.classList.add("disabled");
-    next.classList.remove("hover");
-  } else {
-    next.classList.remove("disabled");
-    next.classList.add("hover");
-  }
-}
-checkBtn();
-
-let lis = [...document.querySelectorAll(".bullets li")];
-
-function changImg(currentImg) {
-  landing.style.backgroundImage = "";
-  landing.style.cssText = `background-image: url("images/${arrOfImgs[currentImg]}.jpg")`;
-  lis.forEach((e, i) => {
-    e.classList.remove("active");
-    if (i === currentImg) {
-      e.classList.add("active");
-    }
-  });
-}
-
-document.addEventListener("click", (e) => {
-  if (e.target.classList.contains("prev")) {
-    if (currentIndexImg > 0) {
-      currentIndexImg--;
-      changImg(currentIndexImg);
-      checkBtn();
-    }
-  } else if (e.target.classList.contains("next")) {
-    if (currentIndexImg >= 0 && currentIndexImg < 2) {
-      currentIndexImg++;
-      changImg(currentIndexImg);
-      checkBtn();
-    }
-  }
+slides.forEach((_, i) => {
+  const li = document.createElement("li");
+  li.innerHTML = `<button type="button" aria-label="Slide ${i + 1}"><span></span></button>`;
+  li.firstChild.addEventListener("click", () => goTo(i));
+  bullets.append(li);
 });
 
-//when click in bullet (li)
-lis.forEach((e) => {
-  e.addEventListener("click", function () {
-    lis.forEach((e) => e.classList.remove("active"));
-    e.classList.add("active");
-    //convert dataset-index to number
-    currentIndexImg = +e.dataset.index;
-    changImg(currentIndexImg);
-    checkBtn();
-  });
-});
+const goTo = (i) => {
+  current = (i + slides.length) % slides.length;
+  slides.forEach((s, n) => s.classList.toggle("is-active", n === current));
+  $$("li", bullets).forEach((b, n) => b.classList.toggle("is-active", n === current));
+  count.textContent = String(current + 1).padStart(2, "0");
+  caption.textContent = slides[current].dataset.caption;
+  restart();
+};
 
-//Filter Boxes
-let allboxes = document.querySelectorAll(".imgs-container .box");
-let lisbox = document.querySelectorAll(".shuffle li");
-lisbox.forEach((li) => {
-  li.addEventListener("click", () => {
-    lisbox.forEach((e) => e.classList.remove("active"));
-    allboxes.forEach((e) => (e.style.display = "none"));
-    li.classList.add("active");
+// auto play, the active bullet fills up while it waits
+const restart = () => {
+  clearInterval(timer);
+  timer = setInterval(() => goTo(current + 1), 7000);
+};
 
-    if (li.textContent === "All") {
-      allboxes.forEach((box) => {
-        box.style.display = "block";
-      });
-    } else {
-      allboxes.forEach((box) => {
-        if (box.dataset.type === li.textContent) {
-          box.style.display = "block";
-        }
-      });
-    }
-    // Re-initialize Wow.js after updating the display
-    new WOW().init();
-  });
-});
+$(".prev").addEventListener("click", () => goTo(current - 1));
+$(".next").addEventListener("click", () => goTo(current + 1));
+goTo(0);
 
-let nums = document.querySelectorAll(".stats .number"),
-  section = document.querySelector(".stats"),
-  started = false, // Function Started ? No
-  sectionSkills = document.querySelector(".section-skills"),
-  spans = document.querySelectorAll(".prog span");
+/* portfolio filter */
 
-window.onscroll = function () {
-  if (window.scrollY >= section.offsetTop - 300) {
-    if (!started) {
-      nums.forEach((num) => startCount(num));
-    }
-    started = true;
-  }
-  if (window.scrollY >= sectionSkills.offsetTop - 200) {
-    spans.forEach((span) => {
-      span.style.width = span.dataset.progress;
+const filters = $$(".filters button");
+filters.forEach((btn) =>
+  btn.addEventListener("click", () => {
+    filters.forEach((b) => b.classList.toggle("is-active", b === btn));
+    $$(".work").forEach((work) => {
+      const show = btn.dataset.filter === "all" || work.dataset.type === btn.dataset.filter;
+      work.hidden = !show;
+      if (show) {
+        work.classList.remove("is-shown");
+        void work.offsetWidth;
+        work.classList.add("is-shown");
+      }
     });
-  }
+  }),
+);
 
-  //show button scroll to top
-  if (window.scrollY >= 600) {
-    btn.classList.add("opac");
-  } else {
-    btn.classList.remove("opac");
-  }
-};
+/* video play / pause */
 
-//when click btn scroll to top
-btn.onclick = () => {
-  window.scrollTo({
-    left: 0,
-    top: 0,
-    behavior: "smooth",
-  });
-};
-
-function startCount(el) {
-  let goal = el.dataset.goal;
-  let count = setInterval(() => {
-    el.textContent++;
-    if (el.textContent == goal) {
-      clearInterval(count);
-    }
-  }, 2000 / goal);
-}
-
-const swiper = new Swiper(".swiper", {
-  direction: "horizontal",
-  initialSlide: 1,
-  slidesPerView: 1,
-  spaceBetween: 500,
-  pagination: {
-    el: ".swiper-pagination",
-    clickable: true,
-  },
-  breakpoints: {},
+const video = $(".video video");
+const videoBtn = $(".video-toggle");
+videoBtn.addEventListener("click", () => {
+  if (video.paused) video.play();
+  else video.pause();
+  const paused = video.paused;
+  videoBtn.setAttribute("aria-pressed", paused);
+  videoBtn.innerHTML = `<i class="fa-solid ${paused ? "fa-play" : "fa-pause"}"></i>${paused ? "Play" : "Pause"}`;
 });
+
+/* counters and skill bars start when they come into view */
+
+const countUp = (el) => {
+  const goal = +el.dataset.goal;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min((now - start) / 1600, 1);
+    el.textContent = Math.round(goal * (1 - Math.pow(1 - t, 3))).toLocaleString("en-US");
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+};
+
+const onceVisible = (el, fn) =>
+  new IntersectionObserver(
+    (entries, obs) => {
+      if (entries[0].isIntersecting) {
+        fn();
+        obs.disconnect();
+      }
+    },
+    { threshold: 0.35 },
+  ).observe(el);
+
+onceVisible($(".stats"), () => $$(".stats .number").forEach(countUp));
+onceVisible($(".skills"), () => $(".skills").classList.add("is-visible"));
+
+/* active nav link follows the section in view */
+
+const sectionObserver = new IntersectionObserver(
+  (entries) =>
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      $$(".nav-links a").forEach((a) => a.classList.toggle("is-active", a.getAttribute("href") === `#${entry.target.id}`));
+    }),
+  { rootMargin: "-45% 0px -50% 0px" },
+);
+$$("main section[id]").forEach((s) => sectionObserver.observe(s));
+
+/* forms (static site, so just a friendly check) */
+
+const validEmail = (v) => /^\S+@\S+\.\S+$/.test(v);
+
+$(".subscribe-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const note = $(".form-note", form);
+  const ok = validEmail(form.elements.mail.value);
+  note.textContent = ok ? "You're on the list. See you next month." : "Please enter a valid email.";
+  note.classList.toggle("is-error", !ok);
+  if (ok) form.reset();
+});
+
+$(".contact-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const note = $(".form-note", form);
+  const fields = $$("[required]", form);
+  let ok = true;
+  fields.forEach((f) => {
+    const bad = !f.value.trim() || (f.type === "email" && !validEmail(f.value));
+    f.classList.toggle("is-invalid", bad);
+    if (bad) ok = false;
+  });
+  note.textContent = ok ? "Thanks! We'll reply within one working day." : "Please fill in every field with a valid email.";
+  note.classList.toggle("is-error", !ok);
+  if (ok) form.reset();
+});
+
+/* back to top */
+
+const toTop = $(".to-top");
+addEventListener("scroll", () => toTop.classList.toggle("is-visible", scrollY > 700), { passive: true });
+toTop.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    closeSearch();
+    setMenu(false);
+  }
+});
+
+/* libraries */
+
+new Swiper(".swiper", {
+  slidesPerView: 1,
+  spaceBetween: 24,
+  autoHeight: true,
+  pagination: { el: ".swiper-pagination", clickable: true },
+});
+
+new WOW({ offset: 60, mobile: true }).init();
